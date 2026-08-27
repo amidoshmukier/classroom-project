@@ -46,6 +46,17 @@ def create_tables(cursor):
         )
     """)
 
+    # A student who walks into a room can mark it taken right now. One row
+    # per room: as long as marked_until is in the future, the room counts
+    # as occupied regardless of the recurring `schedule`.
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS live_occupancy (
+            room_id INTEGER PRIMARY KEY,
+            marked_until TEXT NOT NULL,
+            FOREIGN KEY (room_id) REFERENCES rooms (id)
+        )
+    """)
+
 
 def insert_mock_data(cursor):
     """Insert sample rooms and schedule entries for demo purposes."""

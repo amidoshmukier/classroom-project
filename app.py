@@ -19,7 +19,13 @@ import os
 import streamlit as st
 
 import database
-from logic import DB_NAME, find_available_rooms, get_all_buildings
+from logic import (
+    DB_NAME,
+    find_available_rooms,
+    get_all_buildings,
+    get_room_id,
+    mark_room_taken,
+)
 
 # When this app runs on a fresh host (like Streamlit Community Cloud),
 # campus.db won't exist yet because we don't commit it to git. Build it
@@ -63,14 +69,32 @@ selected_time = st.time_input("שעה")
 
 if st.button("חיפוש"):
     # time_input gives us a datetime.time object; the database stores
-    # times as "HH:MM" strings, so we convert before querying.
-    time_str = selected_time.strftime("%H:%M")
+    # times as "HH:MM" strings, so we convert before storing the search.
+    st.session_state.search_params = (
+        selected_building,
+        selected_day,
+        selected_time.strftime("%H:%M"),
+    )
 
-    available_rooms = find_available_rooms(selected_building, selected_day, time_str)
+# Results (and the mark-taken buttons below) live outside the button's
+# `if`, keyed off session_state instead. A button only reads True on the
+# one rerun where it was clicked — nesting the mark buttons inside
+# `if st.button("חיפוש")` meant clicking one triggered a rerun where the
+# search button was False again, so the whole block (mark button
+# included) never ran and the click was silently lost.
+if "search_params" in st.session_state:
+    building, day, time_str = st.session_state.search_params
+    available_rooms = find_available_rooms(building, day, time_str)
 
     if available_rooms:
-        st.success(f"נמצאו {len(available_rooms)} כיתות פנויות בבניין {selected_building}:")
+        st.success(f"נמצאו {len(available_rooms)} כיתות פנויות בבניין {building}:")
         for room_number in available_rooms:
-            st.write(f"✅ כיתה {room_number}")
+            room_col, mark_col = st.columns([3, 1])
+            room_col.write(f"✅ כיתה {room_number}")
+            if mark_col.button("🔒 תפוסה", key=f"mark_{room_number}"):
+                room_id = get_room_id(building, room_number)
+                if room_id is not None:
+                    mark_room_taken(room_id)
+                    st.rerun()
     else:
         st.warning("לא נמצאו כיתות פנויות בזמן זה.")
